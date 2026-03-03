@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: mergado-app
+    runtime: docker
+    plan: starter
+    buildCommand: docker build -t mergado-app .
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 2 main:app
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: MERGADO_CLIENT_ID
+        sync: false
+      - key: MERGADO_CLIENT_SECRET
+        sync: false
+      - key: MERGADO_REDIRECT_URI
+        sync: false
+      - key: FLASK_SECRET_KEY
+        generateValue: true
+    healthCheckPath: /health
+    disk:
+      name: mergado-data
+      mountPath: /data
+      sizeGB: 1
+
+databases:
+  - name: mergado-db
+    databaseName: mergado_app
+    user: mergado_user
+    plan: starter

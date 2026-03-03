@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Mergado App{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h2><i class="fas fa-tachometer-alt"></i> Dashboard</h2>
+            <span id="auth-status" class="badge bg-secondary">Checking...</span>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card" id="auth-card">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-info-circle"></i> Authentication Status</h5>
+            </div>
+            <div class="card-body" id="auth-body">
+                <div class="text-center">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2">Checking authentication status...</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-3" id="token-card" style="display: none;">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-key"></i> Token Information</h5>
+            </div>
+            <div class="card-body">
+                <p class="mb-2"><strong>Access Token:</strong> <code id="access-token">Loading...</code></p>
+                <p class="mb-2"><strong>Expires:</strong> <span id="token-expires">Loading...</span></p>
+                <p class="mb-2"><strong>Storage:</strong> <span class="badge bg-info">localStorage</span></p>
+                <p class="mb-0"><small class="text-muted">Your tokens are securely stored in browser localStorage.</small></p>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-code"></i> API Integration Ready</h5>
+            </div>
+            <div class="card-body">
+                <p>You can now integrate with Mergado's API endpoints:</p>
+                <ul>
+                    <li>Fetch shop data</li>
+                    <li>Manage products</li>
+                    <li>Handle orders</li>
+                    <li>Access analytics</li>
+                </ul>
+                <div class="alert alert-info">
+                    <strong>Next Steps:</strong> Extend the <code>app/services/</code> directory to add Mergado API integrations.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-cogs"></i> Quick Actions</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    <button onclick="location.reload()" class="btn btn-outline-primary">
+                        <i class="fas fa-sync"></i> Refresh Status
+                    </button>
+                    <button onclick="authManager.logout()" class="btn btn-outline-danger">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                    <button onclick="clearStorage()" class="btn btn-outline-warning btn-sm">
+                        <i class="fas fa-trash"></i> Clear Tokens
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-bug"></i> Debug Information</h5>
+            </div>
+            <div class="card-body">
+                <small class="text-muted">
+                    <strong>Access Token:</strong> <span id="debug-access">Not found</span><br>
+                    <strong>Refresh Token:</strong> <span id="debug-refresh">Not found</span><br>
+                    <strong>Expires:</strong> <span id="debug-expires">Not set</span><br>
+                    <strong>Auth Status:</strong> <span id="debug-status">Unknown</span>
+                </small>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0"><i class="fas fa-book"></i> Documentation</h5>
+            </div>
+            <div class="card-body">
+                <p>Learn how to extend this application:</p>
+                <ul class="list-unstyled">
+                    <li><a href="#api-integration">API Integration Guide</a></li>
+                    <li><a href="#adding-routes">Adding New Routes</a></li>
+                    <li><a href="#database-setup">Database Setup</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Update dashboard UI based on authentication status
+    window.updatePageUI = function() {
+        const authStatus = document.getElementById('auth-status');
+        const authBody = document.getElementById('auth-body');
+        const tokenCard = document.getElementById('token-card');
+        
+        // Update debug information
+        updateDebugInfo();
+        
+        if (authManager.isAuthenticated()) {
+            // User is authenticated
+            authStatus.className = 'badge bg-success';
+            authStatus.textContent = 'Authenticated';
+            
+            authBody.innerHTML = `
+                <p class="mb-2"><strong>Status:</strong> <span class="text-success">Connected to Mergado</span></p>
+                <p class="mb-2"><strong>Authentication Method:</strong> OAuth2</p>
+                <p class="mb-2"><strong>Token Storage:</strong> localStorage</p>
+                <p class="mb-0"><small class="text-muted">Your session is active and tokens are automatically refreshed.</small></p>
+            `;
+            
+            // Show token information
+            tokenCard.style.display = 'block';
+            updateTokenDisplay();
+            
+        } else {
+            // User is not authenticated
+            authStatus.className = 'badge bg-warning';
+            authStatus.textContent = 'Not Authenticated';
+            
+            authBody.innerHTML = `
+                <div class="text-center">
+                    <p class="mb-3">You need to authenticate with Mergado to access the dashboard.</p>
+                    <button class="btn btn-primary" onclick="authManager.startOAuth()">
+                        <i class="fas fa-sign-in-alt"></i> Connect with Mergado
+                    </button>
+                </div>
+            `;
+            
+            // Hide token information
+            tokenCard.style.display = 'none';
+        }
+    };
+
+    // Update token display information
+    function updateTokenDisplay() {
+        const accessToken = document.getElementById('access-token');
+        const tokenExpires = document.getElementById('token-expires');
+        
+        const token = authManager.getAccessToken();
+        const expiresAt = localStorage.getItem('mergado_expires_at');
+        
+        if (token) {
+            accessToken.textContent = token.substring(0, 20) + '...';
+        }
+        
+        if (expiresAt) {
+            const expiresDate = new Date(parseInt(expiresAt) * 1000);
+            tokenExpires.textContent = expiresDate.toLocaleString();
+            
+            // Check if token is close to expiring
+            const now = Date.now() / 1000;
+            const timeUntilExpiry = parseInt(expiresAt) - now;
+            
+            if (timeUntilExpiry < 300) { // Less than 5 minutes
+                tokenExpires.innerHTML += ' <span class="badge bg-warning">Expiring Soon</span>';
+            }
+        }
+    }
+
+    // Update debug information
+    function updateDebugInfo() {
+        const debugAccess = document.getElementById('debug-access');
+        const debugRefresh = document.getElementById('debug-refresh');
+        const debugExpires = document.getElementById('debug-expires');
+        const debugStatus = document.getElementById('debug-status');
+        
+        const accessToken = localStorage.getItem('mergado_access_token');
+        const refreshToken = localStorage.getItem('mergado_refresh_token');
+        const expiresAt = localStorage.getItem('mergado_expires_at');
+        
+        debugAccess.textContent = accessToken ? 'Present' : 'Not found';
+        debugRefresh.textContent = refreshToken ? 'Present' : 'Not found';
+        debugExpires.textContent = expiresAt ? new Date(parseInt(expiresAt) * 1000).toLocaleString() : 'Not set';
+        debugStatus.textContent = authManager.isAuthenticated() ? 'Authenticated' : 'Not authenticated';
+    }
+
+    // Clear all stored tokens (for debugging)
+    function clearStorage() {
+        if (confirm('Are you sure you want to clear all stored tokens? You will need to re-authenticate.')) {
+            authManager.clearTokens();
+            authManager.showAlert('Tokens cleared successfully', 'warning');
+            setTimeout(() => {
+                location.reload();
+            }, 1000);
+        }
+    }
+
+    // Force check authentication status on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        // Give auth manager time to initialize
+        setTimeout(function() {
+            authManager.checkAuthStatus();
+            updateDebugInfo();
+        }, 500);
+    });
+
+    // Auto-refresh token display every 30 seconds
+    setInterval(function() {
+        updateTokenDisplay();
+        updateDebugInfo();
+    }, 30000);
+</script>
+{% endblock %}
